@@ -2,6 +2,9 @@ import requests
 import sys
 from datetime import datetime, date, time
 import json
+import io
+import os
+from pathlib import Path
 
 class FootballTeamAPITester:
     def __init__(self, base_url="https://squadra-giovani.preview.emergentagent.com"):

@@ -456,7 +456,8 @@ class FootballTeamAPITester:
         )
         
         return exercise_id
-        """Test Attendance system"""
+
+    def test_attendance_system(self):
         print("\n" + "="*50)
         print("TESTING ATTENDANCE SYSTEM")
         print("="*50)

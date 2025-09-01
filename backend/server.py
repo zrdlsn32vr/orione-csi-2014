@@ -100,6 +100,9 @@ class Exercise(BaseModel):
     duration_minutes: int
     equipment_needed: Optional[str] = None
     difficulty_level: int = Field(ge=1, le=5)
+    file_path: Optional[str] = None
+    file_name: Optional[str] = None
+    file_type: Optional[str] = None
 
 class ExerciseCreate(BaseModel):
     name: str

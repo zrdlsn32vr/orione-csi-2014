@@ -487,14 +487,22 @@ function App() {
       difficulty_level: 1
     });
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [uploadingFile, setUploadingFile] = useState(null);
+    const [selectedFile, setSelectedFile] = useState(null);
 
     const handleCreateExercise = async (e) => {
       e.preventDefault();
       try {
-        await axios.post(`${API}/exercises`, {
+        const response = await axios.post(`${API}/exercises`, {
           ...newExercise,
           duration_minutes: parseInt(newExercise.duration_minutes)
         });
+        
+        // If there's a selected file, upload it
+        if (selectedFile) {
+          await handleFileUpload(response.data.id, selectedFile);
+        }
+        
         toast({
           title: "Successo",
           description: "Esercizio aggiunto con successo!",
@@ -506,6 +514,7 @@ function App() {
           equipment_needed: "",
           difficulty_level: 1
         });
+        setSelectedFile(null);
         setIsDialogOpen(false);
         fetchExercises();
       } catch (error) {
@@ -515,6 +524,111 @@ function App() {
           variant: "destructive",
         });
       }
+    };
+
+    const handleFileUpload = async (exerciseId, file) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      try {
+        setUploadingFile(exerciseId);
+        await axios.post(`${API}/exercises/${exerciseId}/upload`, formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        });
+        toast({
+          title: "Successo",
+          description: "File caricato con successo!",
+        });
+        fetchExercises();
+      } catch (error) {
+        toast({
+          title: "Errore",
+          description: "Errore nel caricamento del file",
+          variant: "destructive",
+        });
+      } finally {
+        setUploadingFile(null);
+      }
+    };
+
+    const handleFileSelect = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        // Validate file type
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'];
+        if (!allowedTypes.includes(file.type)) {
+          toast({
+            title: "Errore",
+            description: "Tipo di file non supportato. Sono consentiti solo JPEG, PNG, GIF e PDF",
+            variant: "destructive",
+          });
+          return;
+        }
+        
+        // Validate file size (max 10MB)
+        if (file.size > 10 * 1024 * 1024) {
+          toast({
+            title: "Errore",
+            description: "Il file è troppo grande. Dimensione massima: 10MB",
+            variant: "destructive",
+          });
+          return;
+        }
+        
+        setSelectedFile(file);
+      }
+    };
+
+    const handleDownloadFile = async (exerciseId, fileName) => {
+      try {
+        const response = await axios.get(`${API}/exercises/${exerciseId}/file`, {
+          responseType: 'blob',
+        });
+        
+        // Create download link
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', fileName);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+      } catch (error) {
+        toast({
+          title: "Errore",
+          description: "Errore nel download del file",
+          variant: "destructive",
+        });
+      }
+    };
+
+    const handleDeleteFile = async (exerciseId) => {
+      try {
+        await axios.delete(`${API}/exercises/${exerciseId}/file`);
+        toast({
+          title: "Successo",
+          description: "File eliminato con successo!",
+        });
+        fetchExercises();
+      } catch (error) {
+        toast({
+          title: "Errore",
+          description: "Errore nell'eliminazione del file",
+          variant: "destructive",
+        });
+      }
+    };
+
+    const getFileIcon = (fileType) => {
+      if (fileType?.startsWith('image/')) {
+        return <Image className="w-4 h-4" />;
+      } else if (fileType === 'application/pdf') {
+        return <FileText className="w-4 h-4" />;
+      }
+      return <FileText className="w-4 h-4" />;
     };
 
     return (
@@ -528,7 +642,7 @@ function App() {
                 Nuovo Esercizio
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-lg">
               <DialogHeader>
                 <DialogTitle>Nuovo Esercizio</DialogTitle>
                 <DialogDescription>Crea un nuovo esercizio per gli allenamenti</DialogDescription>
@@ -584,8 +698,49 @@ function App() {
                     onChange={(e) => setNewExercise({...newExercise, equipment_needed: e.target.value})}
                   />
                 </div>
+                <div>
+                  <Label htmlFor="file_upload">File Allegato (PDF o Immagine)</Label>
+                  <div className="mt-2">
+                    <input
+                      type="file"
+                      id="file_upload"
+                      accept=".pdf,.jpg,.jpeg,.png,.gif"
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
+                    <label
+                      htmlFor="file_upload"
+                      className="flex items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors"
+                    >
+                      <div className="text-center">
+                        <Upload className="w-8 h-8 mx-auto text-gray-400 mb-2" />
+                        <p className="text-sm text-gray-600">
+                          {selectedFile ? selectedFile.name : "Clicca per caricare un file"}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          PDF, JPEG, PNG, GIF (max 10MB)
+                        </p>
+                      </div>
+                    </label>
+                    {selectedFile && (
+                      <div className="mt-2 flex items-center justify-between bg-gray-50 p-2 rounded">
+                        <span className="text-sm text-gray-700">{selectedFile.name}</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedFile(null)}
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
                 <DialogFooter>
-                  <Button type="submit" className="bg-blue-600 hover:bg-blue-700">Aggiungi Esercizio</Button>
+                  <Button type="submit" className="bg-blue-600 hover:bg-blue-700">
+                    Aggiungi Esercizio
+                  </Button>
                 </DialogFooter>
               </form>
             </DialogContent>
@@ -611,10 +766,70 @@ function App() {
               <CardContent>
                 <p className="text-sm text-gray-700 mb-2">{exercise.description}</p>
                 {exercise.equipment_needed && (
-                  <p className="text-sm text-gray-600">
+                  <p className="text-sm text-gray-600 mb-3">
                     <strong>Attrezzatura:</strong> {exercise.equipment_needed}
                   </p>
                 )}
+                
+                {/* File section */}
+                <div className="border-t pt-3 mt-3">
+                  {exercise.file_name ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between bg-gray-50 p-2 rounded">
+                        <div className="flex items-center gap-2">
+                          {getFileIcon(exercise.file_type)}
+                          <span className="text-sm font-medium">{exercise.file_name}</span>
+                        </div>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDownloadFile(exercise.id, exercise.file_name)}
+                          >
+                            <Download className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:text-red-700"
+                            onClick={() => handleDeleteFile(exercise.id)}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center">
+                      <input
+                        type="file"
+                        id={`file_${exercise.id}`}
+                        accept=".pdf,.jpg,.jpeg,.png,.gif"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) handleFileUpload(exercise.id, file);
+                        }}
+                        className="hidden"
+                      />
+                      <label
+                        htmlFor={`file_${exercise.id}`}
+                        className="flex items-center justify-center gap-2 w-full p-2 border border-dashed border-gray-300 rounded cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors"
+                      >
+                        {uploadingFile === exercise.id ? (
+                          <div className="flex items-center gap-2">
+                            <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                            <span className="text-sm">Caricamento...</span>
+                          </div>
+                        ) : (
+                          <>
+                            <Upload className="w-4 h-4 text-gray-400" />
+                            <span className="text-sm text-gray-600">Carica file</span>
+                          </>
+                        )}
+                      </label>
+                    </div>
+                  )}
+                </div>
               </CardContent>
             </Card>
           ))}

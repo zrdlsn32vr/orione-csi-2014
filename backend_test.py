@@ -19,7 +19,40 @@ class FootballTeamAPITester:
             'messages': []
         }
 
-    def run_test(self, name, method, endpoint, expected_status, data=None):
+    def run_file_test(self, name, method, endpoint, expected_status, files=None, data=None):
+        """Run a file upload/download test"""
+        url = f"{self.api_url}/{endpoint}"
+        
+        self.tests_run += 1
+        print(f"\n🔍 Testing {name}...")
+        print(f"   URL: {url}")
+        
+        try:
+            if method == 'GET':
+                response = requests.get(url)
+            elif method == 'POST':
+                response = requests.post(url, files=files, data=data)
+            elif method == 'DELETE':
+                response = requests.delete(url)
+
+            success = response.status_code == expected_status
+            if success:
+                self.tests_passed += 1
+                print(f"✅ Passed - Status: {response.status_code}")
+                if method == 'GET' and 'application' in response.headers.get('content-type', ''):
+                    return success, response.content
+                try:
+                    return success, response.json() if response.text else {}
+                except:
+                    return success, {}
+            else:
+                print(f"❌ Failed - Expected {expected_status}, got {response.status_code}")
+                print(f"   Response: {response.text[:200]}...")
+                return False, {}
+
+        except Exception as e:
+            print(f"❌ Failed - Error: {str(e)}")
+            return False, {}
         """Run a single API test"""
         url = f"{self.api_url}/{endpoint}"
         headers = {'Content-Type': 'application/json'}

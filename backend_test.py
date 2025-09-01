@@ -543,6 +543,9 @@ class FootballTeamAPITester:
             self.test_training_crud()
             self.test_message_crud()
             
+            # Test file upload functionality
+            self.test_file_upload_functionality()
+            
             # Test statistics and attendance
             self.test_statistics()
             self.test_attendance_system()

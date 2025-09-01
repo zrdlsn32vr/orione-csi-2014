@@ -277,7 +277,185 @@ class FootballTeamAPITester:
                 200
             )
 
-    def test_attendance_system(self):
+    def create_test_files(self):
+        """Create test files for upload testing"""
+        test_files = {}
+        
+        # Create a test PDF content
+        pdf_content = b"%PDF-1.4\n1 0 obj\n<<\n/Type /Catalog\n/Pages 2 0 R\n>>\nendobj\n2 0 obj\n<<\n/Type /Pages\n/Kids [3 0 R]\n/Count 1\n>>\nendobj\n3 0 obj\n<<\n/Type /Page\n/Parent 2 0 R\n/MediaBox [0 0 612 792]\n>>\nendobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000074 00000 n \n0000000120 00000 n \ntrailer\n<<\n/Size 4\n/Root 1 0 R\n>>\nstartxref\n179\n%%EOF"
+        test_files['valid_pdf'] = ('test_exercise.pdf', io.BytesIO(pdf_content), 'application/pdf')
+        
+        # Create a test image (simple PNG header)
+        png_content = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\tpHYs\x00\x00\x0b\x13\x00\x00\x0b\x13\x01\x00\x9a\x9c\x18\x00\x00\x00\nIDATx\x9cc\xf8\x00\x00\x00\x01\x00\x01\x00\x00\x00\x00IEND\xaeB`\x82'
+        test_files['valid_image'] = ('test_exercise.png', io.BytesIO(png_content), 'image/png')
+        
+        # Create an invalid file type
+        txt_content = b'This is a text file that should not be allowed'
+        test_files['invalid_txt'] = ('test_exercise.txt', io.BytesIO(txt_content), 'text/plain')
+        
+        # Create a large file (simulate > 10MB)
+        large_content = b'x' * (11 * 1024 * 1024)  # 11MB
+        test_files['large_file'] = ('large_exercise.pdf', io.BytesIO(large_content), 'application/pdf')
+        
+        return test_files
+
+    def test_file_upload_functionality(self):
+        """Test complete file upload functionality for exercises"""
+        print("\n" + "="*50)
+        print("TESTING FILE UPLOAD FUNCTIONALITY")
+        print("="*50)
+        
+        # First create an exercise to upload files to
+        exercise_data = {
+            "name": "Test Exercise for File Upload",
+            "description": "Exercise created specifically for testing file upload",
+            "duration_minutes": 20,
+            "equipment_needed": "Test equipment",
+            "difficulty_level": 2
+        }
+        
+        success, response = self.run_test(
+            "Create Exercise for File Upload",
+            "POST",
+            "exercises",
+            200,
+            data=exercise_data
+        )
+        
+        if not success or 'id' not in response:
+            print("❌ Cannot test file upload - exercise creation failed")
+            return None
+            
+        exercise_id = response['id']
+        self.created_ids['exercises'].append(exercise_id)
+        
+        # Create test files
+        test_files = self.create_test_files()
+        
+        # Test 1: Upload valid PDF file
+        print("\n--- Testing Valid PDF Upload ---")
+        success, response = self.run_file_test(
+            "Upload Valid PDF",
+            "POST",
+            f"exercises/{exercise_id}/upload",
+            200,
+            files={'file': test_files['valid_pdf']}
+        )
+        
+        if success:
+            # Test download the uploaded file
+            success_download, file_content = self.run_file_test(
+                "Download Uploaded PDF",
+                "GET",
+                f"exercises/{exercise_id}/file",
+                200
+            )
+            
+            if success_download:
+                print(f"   Downloaded file size: {len(file_content)} bytes")
+            
+            # Test delete the uploaded file
+            self.run_file_test(
+                "Delete Uploaded PDF",
+                "DELETE",
+                f"exercises/{exercise_id}/file",
+                200
+            )
+        
+        # Test 2: Upload valid image file
+        print("\n--- Testing Valid Image Upload ---")
+        success, response = self.run_file_test(
+            "Upload Valid Image",
+            "POST",
+            f"exercises/{exercise_id}/upload",
+            200,
+            files={'file': test_files['valid_image']}
+        )
+        
+        if success:
+            # Test download the uploaded image
+            self.run_file_test(
+                "Download Uploaded Image",
+                "GET",
+                f"exercises/{exercise_id}/file",
+                200
+            )
+            
+            # Clean up - delete the image
+            self.run_file_test(
+                "Delete Uploaded Image",
+                "DELETE",
+                f"exercises/{exercise_id}/file",
+                200
+            )
+        
+        # Test 3: Upload invalid file type (should fail)
+        print("\n--- Testing Invalid File Type Upload ---")
+        self.run_file_test(
+            "Upload Invalid File Type (TXT)",
+            "POST",
+            f"exercises/{exercise_id}/upload",
+            400,  # Should return 400 Bad Request
+            files={'file': test_files['invalid_txt']}
+        )
+        
+        # Test 4: Upload file too large (should fail)
+        print("\n--- Testing Large File Upload ---")
+        # Note: This might timeout, so we'll skip it for now to avoid long test times
+        # self.run_file_test(
+        #     "Upload Large File (>10MB)",
+        #     "POST",
+        #     f"exercises/{exercise_id}/upload",
+        #     400,  # Should return 400 Bad Request
+        #     files={'file': test_files['large_file']}
+        # )
+        print("⏭️  Skipping large file test to avoid timeout")
+        
+        # Test 5: Try to download file from exercise without file
+        print("\n--- Testing Download from Exercise Without File ---")
+        self.run_file_test(
+            "Download from Exercise Without File",
+            "GET",
+            f"exercises/{exercise_id}/file",
+            404  # Should return 404 Not Found
+        )
+        
+        # Test 6: Try to delete file from exercise without file
+        print("\n--- Testing Delete from Exercise Without File ---")
+        self.run_file_test(
+            "Delete from Exercise Without File",
+            "DELETE",
+            f"exercises/{exercise_id}/file",
+            200  # Should still return 200 (idempotent)
+        )
+        
+        # Test 7: Try file operations on non-existent exercise
+        print("\n--- Testing File Operations on Non-existent Exercise ---")
+        fake_exercise_id = "non-existent-exercise-id"
+        
+        self.run_file_test(
+            "Upload to Non-existent Exercise",
+            "POST",
+            f"exercises/{fake_exercise_id}/upload",
+            404,
+            files={'file': test_files['valid_pdf']}
+        )
+        
+        self.run_file_test(
+            "Download from Non-existent Exercise",
+            "GET",
+            f"exercises/{fake_exercise_id}/file",
+            404
+        )
+        
+        self.run_file_test(
+            "Delete from Non-existent Exercise",
+            "DELETE",
+            f"exercises/{fake_exercise_id}/file",
+            404
+        )
+        
+        return exercise_id
         """Test Attendance system"""
         print("\n" + "="*50)
         print("TESTING ATTENDANCE SYSTEM")

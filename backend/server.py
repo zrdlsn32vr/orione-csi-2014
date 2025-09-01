@@ -206,6 +206,95 @@ async def create_exercise(exercise_data: ExerciseCreate):
     await db.exercises.insert_one(exercise_obj.dict())
     return exercise_obj
 
+@api_router.post("/exercises/{exercise_id}/upload")
+async def upload_exercise_file(exercise_id: str, file: UploadFile = File(...)):
+    # Check if exercise exists
+    exercise = await db.exercises.find_one({"id": exercise_id})
+    if not exercise:
+        raise HTTPException(status_code=404, detail="Esercizio non trovato")
+    
+    # Validate file type
+    allowed_types = ["image/jpeg", "image/png", "image/gif", "application/pdf"]
+    if file.content_type not in allowed_types:
+        raise HTTPException(
+            status_code=400, 
+            detail="Tipo di file non supportato. Sono consentiti solo JPEG, PNG, GIF e PDF"
+        )
+    
+    # Create unique filename
+    file_extension = file.filename.split(".")[-1] if "." in file.filename else ""
+    unique_filename = f"{exercise_id}_{uuid.uuid4().hex[:8]}.{file_extension}"
+    file_path = UPLOAD_DIR / unique_filename
+    
+    # Save file
+    try:
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore nel salvataggio del file: {str(e)}")
+    
+    # Update exercise with file info
+    await db.exercises.update_one(
+        {"id": exercise_id},
+        {
+            "$set": {
+                "file_path": str(file_path),
+                "file_name": file.filename,
+                "file_type": file.content_type
+            }
+        }
+    )
+    
+    return {
+        "message": "File caricato con successo",
+        "filename": file.filename,
+        "file_type": file.content_type
+    }
+
+@api_router.get("/exercises/{exercise_id}/file")
+async def get_exercise_file(exercise_id: str):
+    exercise = await db.exercises.find_one({"id": exercise_id})
+    if not exercise or not exercise.get("file_path"):
+        raise HTTPException(status_code=404, detail="File non trovato")
+    
+    file_path = Path(exercise["file_path"])
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File non trovato sul server")
+    
+    # Determine media type
+    media_type = exercise.get("file_type", "application/octet-stream")
+    
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        filename=exercise.get("file_name", "file")
+    )
+
+@api_router.delete("/exercises/{exercise_id}/file")
+async def delete_exercise_file(exercise_id: str):
+    exercise = await db.exercises.find_one({"id": exercise_id})
+    if not exercise:
+        raise HTTPException(status_code=404, detail="Esercizio non trovato")
+    
+    if exercise.get("file_path"):
+        file_path = Path(exercise["file_path"])
+        if file_path.exists():
+            file_path.unlink()
+    
+    # Remove file info from database
+    await db.exercises.update_one(
+        {"id": exercise_id},
+        {
+            "$unset": {
+                "file_path": "",
+                "file_name": "",
+                "file_type": ""
+            }
+        }
+    )
+    
+    return {"message": "File eliminato con successo"}
+
 @api_router.get("/exercises", response_model=List[Exercise])
 async def get_exercises():
     exercises = await db.exercises.find().to_list(1000)
@@ -213,6 +302,14 @@ async def get_exercises():
 
 @api_router.delete("/exercises/{exercise_id}")
 async def delete_exercise(exercise_id: str):
+    # First, delete associated file if exists
+    exercise = await db.exercises.find_one({"id": exercise_id})
+    if exercise and exercise.get("file_path"):
+        file_path = Path(exercise["file_path"])
+        if file_path.exists():
+            file_path.unlink()
+    
+    # Delete exercise from database
     result = await db.exercises.delete_one({"id": exercise_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Esercizio non trovato")

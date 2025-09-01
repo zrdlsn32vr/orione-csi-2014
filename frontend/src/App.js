@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import "./App.css";
 import axios from "axios";
-import { Calendar, Users, Activity, MessageSquare, BarChart3, Plus, Edit, Trash2, Clock, MapPin, CalendarDays, UserCheck, Medal, Trophy, TrendingUp, Send } from "lucide-react";
+import { Calendar, Users, Activity, MessageSquare, BarChart3, Plus, Edit, Trash2, Clock, MapPin, CalendarDays, UserCheck, Medal, Trophy, TrendingUp, Send, Upload, FileText, Image, Download, X } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/ui/card";
 import { Input } from "./components/ui/input";

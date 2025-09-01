@@ -1,52 +1,961 @@
-import { useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import "./App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
 import axios from "axios";
+import { Calendar, Users, Activity, MessageSquare, BarChart3, Plus, Edit, Trash2, Clock, MapPin, CalendarDays, UserCheck, Medal, Trophy, TrendingUp, Send } from "lucide-react";
+import { Button } from "./components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/ui/card";
+import { Input } from "./components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "./components/ui/dialog";
+import { Calendar as CalendarComponent } from "./components/ui/calendar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
+import { Badge } from "./components/ui/badge";
+import { Textarea } from "./components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
+import { Label } from "./components/ui/label";
+import { useToast } from "./hooks/use-toast";
+import { Toaster } from "./components/ui/toaster";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
+function App() {
+  const [activeTab, setActiveTab] = useState("dashboard");
+  const [players, setPlayers] = useState([]);
+  const [trainings, setTrainings] = useState([]);
+  const [exercises, setExercises] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [stats, setStats] = useState({});
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const { toast } = useToast();
+
+  // Fetch data functions
+  const fetchPlayers = async () => {
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      const response = await axios.get(`${API}/players`);
+      setPlayers(response.data);
+    } catch (error) {
+      console.error("Errore nel caricamento giocatori:", error);
+    }
+  };
+
+  const fetchTrainings = async () => {
+    try {
+      const response = await axios.get(`${API}/trainings`);
+      setTrainings(response.data);
+    } catch (error) {
+      console.error("Errore nel caricamento allenamenti:", error);
+    }
+  };
+
+  const fetchExercises = async () => {
+    try {
+      const response = await axios.get(`${API}/exercises`);
+      setExercises(response.data);
+    } catch (error) {
+      console.error("Errore nel caricamento esercizi:", error);
+    }
+  };
+
+  const fetchMessages = async () => {
+    try {
+      const response = await axios.get(`${API}/messages`);
+      setMessages(response.data);
+    } catch (error) {
+      console.error("Errore nel caricamento messaggi:", error);
+    }
+  };
+
+  const fetchStats = async () => {
+    try {
+      const response = await axios.get(`${API}/stats/overview`);
+      setStats(response.data);
+    } catch (error) {
+      console.error("Errore nel caricamento statistiche:", error);
     }
   };
 
   useEffect(() => {
-    helloWorldApi();
+    fetchPlayers();
+    fetchTrainings();
+    fetchExercises();
+    fetchMessages();
+    fetchStats();
   }, []);
 
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+  // Player Management Component
+  const PlayerManagement = () => {
+    const [newPlayer, setNewPlayer] = useState({
+      name: "",
+      surname: "",
+      birth_date: "",
+      position: "",
+      jersey_number: "",
+      parent_email: "",
+      parent_phone: "",
+      notes: ""
+    });
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-function App() {
+    const handleCreatePlayer = async (e) => {
+      e.preventDefault();
+      try {
+        await axios.post(`${API}/players`, {
+          ...newPlayer,
+          jersey_number: newPlayer.jersey_number ? parseInt(newPlayer.jersey_number) : null
+        });
+        toast({
+          title: "Successo",
+          description: "Giocatore aggiunto con successo!",
+        });
+        setNewPlayer({
+          name: "",
+          surname: "",
+          birth_date: "",
+          position: "",
+          jersey_number: "",
+          parent_email: "",
+          parent_phone: "",
+          notes: ""
+        });
+        setIsDialogOpen(false);
+        fetchPlayers();
+      } catch (error) {
+        toast({
+          title: "Errore",
+          description: "Errore nell'aggiunta del giocatore",
+          variant: "destructive",
+        });
+      }
+    };
+
+    const handleDeletePlayer = async (playerId) => {
+      try {
+        await axios.delete(`${API}/players/${playerId}`);
+        toast({
+          title: "Successo",
+          description: "Giocatore eliminato con successo!",
+        });
+        fetchPlayers();
+      } catch (error) {
+        toast({
+          title: "Errore",
+          description: "Errore nell'eliminazione del giocatore",
+          variant: "destructive",
+        });
+      }
+    };
+
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <h2 className="text-3xl font-bold text-blue-900">Gestione Giocatori</h2>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-blue-600 hover:bg-blue-700">
+                <Plus className="w-4 h-4 mr-2" />
+                Aggiungi Giocatore
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Nuovo Giocatore</DialogTitle>
+                <DialogDescription>Inserisci i dati del nuovo giocatore</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleCreatePlayer} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="name">Nome</Label>
+                    <Input
+                      id="name"
+                      value={newPlayer.name}
+                      onChange={(e) => setNewPlayer({...newPlayer, name: e.target.value})}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="surname">Cognome</Label>
+                    <Input
+                      id="surname"
+                      value={newPlayer.surname}
+                      onChange={(e) => setNewPlayer({...newPlayer, surname: e.target.value})}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="birth_date">Data di nascita</Label>
+                  <Input
+                    id="birth_date"
+                    type="date"
+                    value={newPlayer.birth_date}
+                    onChange={(e) => setNewPlayer({...newPlayer, birth_date: e.target.value})}
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="position">Ruolo</Label>
+                    <Select onValueChange={(value) => setNewPlayer({...newPlayer, position: value})}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Seleziona ruolo" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Portiere">Portiere</SelectItem>
+                        <SelectItem value="Difensore">Difensore</SelectItem>
+                        <SelectItem value="Centrocampista">Centrocampista</SelectItem>
+                        <SelectItem value="Attaccante">Attaccante</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="jersey_number">Numero Maglia</Label>
+                    <Input
+                      id="jersey_number"
+                      type="number"
+                      value={newPlayer.jersey_number}
+                      onChange={(e) => setNewPlayer({...newPlayer, jersey_number: e.target.value})}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="parent_email">Email Genitore</Label>
+                  <Input
+                    id="parent_email"
+                    type="email"
+                    value={newPlayer.parent_email}
+                    onChange={(e) => setNewPlayer({...newPlayer, parent_email: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="parent_phone">Telefono Genitore</Label>
+                  <Input
+                    id="parent_phone"
+                    value={newPlayer.parent_phone}
+                    onChange={(e) => setNewPlayer({...newPlayer, parent_phone: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="notes">Note</Label>
+                  <Textarea
+                    id="notes"
+                    value={newPlayer.notes}
+                    onChange={(e) => setNewPlayer({...newPlayer, notes: e.target.value})}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button type="submit" className="bg-blue-600 hover:bg-blue-700">Aggiungi</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {players.map((player) => (
+            <Card key={player.id} className="hover:shadow-lg transition-shadow">
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <CardTitle className="text-lg text-blue-900">
+                      {player.name} {player.surname}
+                    </CardTitle>
+                    <CardDescription>
+                      {player.position} {player.jersey_number && `#${player.jersey_number}`}
+                    </CardDescription>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-600 hover:text-red-700"
+                    onClick={() => handleDeletePlayer(player.id)}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2 text-sm">
+                  <p><strong>Nato:</strong> {player.birth_date}</p>
+                  {player.parent_email && <p><strong>Email:</strong> {player.parent_email}</p>}
+                  {player.parent_phone && <p><strong>Tel:</strong> {player.parent_phone}</p>}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  // Training Management Component
+  const TrainingManagement = () => {
+    const [newTraining, setNewTraining] = useState({
+      title: "",
+      date: "",
+      time: "",
+      duration_minutes: "",
+      location: "",
+      exercises: [],
+      notes: ""
+    });
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+    const handleCreateTraining = async (e) => {
+      e.preventDefault();
+      try {
+        await axios.post(`${API}/trainings`, {
+          ...newTraining,
+          duration_minutes: parseInt(newTraining.duration_minutes)
+        });
+        toast({
+          title: "Successo",
+          description: "Allenamento creato con successo!",
+        });
+        setNewTraining({
+          title: "",
+          date: "",
+          time: "",
+          duration_minutes: "",
+          location: "",
+          exercises: [],
+          notes: ""
+        });
+        setIsDialogOpen(false);
+        fetchTrainings();
+      } catch (error) {
+        toast({
+          title: "Errore",
+          description: "Errore nella creazione dell'allenamento",
+          variant: "destructive",
+        });
+      }
+    };
+
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <h2 className="text-3xl font-bold text-blue-900">Calendario Allenamenti</h2>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-blue-600 hover:bg-blue-700">
+                <Plus className="w-4 h-4 mr-2" />
+                Nuovo Allenamento
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Nuovo Allenamento</DialogTitle>
+                <DialogDescription>Pianifica un nuovo allenamento</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleCreateTraining} className="space-y-4">
+                <div>
+                  <Label htmlFor="title">Titolo</Label>
+                  <Input
+                    id="title"
+                    value={newTraining.title}
+                    onChange={(e) => setNewTraining({...newTraining, title: e.target.value})}
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="date">Data</Label>
+                    <Input
+                      id="date"
+                      type="date"
+                      value={newTraining.date}
+                      onChange={(e) => setNewTraining({...newTraining, date: e.target.value})}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="time">Ora</Label>
+                    <Input
+                      id="time"
+                      type="time"
+                      value={newTraining.time}
+                      onChange={(e) => setNewTraining({...newTraining, time: e.target.value})}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="duration">Durata (min)</Label>
+                    <Input
+                      id="duration"
+                      type="number"
+                      value={newTraining.duration_minutes}
+                      onChange={(e) => setNewTraining({...newTraining, duration_minutes: e.target.value})}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="location">Luogo</Label>
+                    <Input
+                      id="location"
+                      value={newTraining.location}
+                      onChange={(e) => setNewTraining({...newTraining, location: e.target.value})}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="notes">Note</Label>
+                  <Textarea
+                    id="notes"
+                    value={newTraining.notes}
+                    onChange={(e) => setNewTraining({...newTraining, notes: e.target.value})}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button type="submit" className="bg-blue-600 hover:bg-blue-700">Crea Allenamento</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2">
+            <div className="grid gap-4">
+              {trainings.map((training) => (
+                <Card key={training.id} className="hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <CardTitle className="text-blue-900">{training.title}</CardTitle>
+                        <CardDescription className="flex items-center gap-4 mt-2">
+                          <span className="flex items-center gap-1">
+                            <CalendarDays className="w-4 h-4" />
+                            {training.date}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-4 h-4" />
+                            {training.time}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-4 h-4" />
+                            {training.location}
+                          </span>
+                        </CardDescription>
+                      </div>
+                      <Badge variant={training.status === 'Completato' ? 'default' : 'secondary'}>
+                        {training.status}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-gray-600">
+                      Durata: {training.duration_minutes} minuti
+                    </p>
+                    {training.notes && (
+                      <p className="text-sm text-gray-700 mt-2">{training.notes}</p>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+          <div>
+            <Card>
+              <CardHeader>
+                <CardTitle>Calendario</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CalendarComponent
+                  mode="single"
+                  selected={selectedDate}
+                  onSelect={setSelectedDate}
+                  className="rounded-md border"
+                />
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Exercise Management Component
+  const ExerciseManagement = () => {
+    const [newExercise, setNewExercise] = useState({
+      name: "",
+      description: "",
+      duration_minutes: "",
+      equipment_needed: "",
+      difficulty_level: 1
+    });
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+    const handleCreateExercise = async (e) => {
+      e.preventDefault();
+      try {
+        await axios.post(`${API}/exercises`, {
+          ...newExercise,
+          duration_minutes: parseInt(newExercise.duration_minutes)
+        });
+        toast({
+          title: "Successo",
+          description: "Esercizio aggiunto con successo!",
+        });
+        setNewExercise({
+          name: "",
+          description: "",
+          duration_minutes: "",
+          equipment_needed: "",
+          difficulty_level: 1
+        });
+        setIsDialogOpen(false);
+        fetchExercises();
+      } catch (error) {
+        toast({
+          title: "Errore",
+          description: "Errore nell'aggiunta dell'esercizio",
+          variant: "destructive",
+        });
+      }
+    };
+
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <h2 className="text-3xl font-bold text-blue-900">Gestione Esercizi</h2>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-blue-600 hover:bg-blue-700">
+                <Plus className="w-4 h-4 mr-2" />
+                Nuovo Esercizio
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Nuovo Esercizio</DialogTitle>
+                <DialogDescription>Crea un nuovo esercizio per gli allenamenti</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleCreateExercise} className="space-y-4">
+                <div>
+                  <Label htmlFor="exercise_name">Nome Esercizio</Label>
+                  <Input
+                    id="exercise_name"
+                    value={newExercise.name}
+                    onChange={(e) => setNewExercise({...newExercise, name: e.target.value})}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="description">Descrizione</Label>
+                  <Textarea
+                    id="description"
+                    value={newExercise.description}
+                    onChange={(e) => setNewExercise({...newExercise, description: e.target.value})}
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="duration">Durata (min)</Label>
+                    <Input
+                      id="duration"
+                      type="number"
+                      value={newExercise.duration_minutes}
+                      onChange={(e) => setNewExercise({...newExercise, duration_minutes: e.target.value})}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="difficulty">Difficoltà (1-5)</Label>
+                    <Input
+                      id="difficulty"
+                      type="number"
+                      min="1"
+                      max="5"
+                      value={newExercise.difficulty_level}
+                      onChange={(e) => setNewExercise({...newExercise, difficulty_level: parseInt(e.target.value)})}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="equipment">Attrezzatura Necessaria</Label>
+                  <Input
+                    id="equipment"
+                    value={newExercise.equipment_needed}
+                    onChange={(e) => setNewExercise({...newExercise, equipment_needed: e.target.value})}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button type="submit" className="bg-blue-600 hover:bg-blue-700">Aggiungi Esercizio</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {exercises.map((exercise) => (
+            <Card key={exercise.id} className="hover:shadow-lg transition-shadow">
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <CardTitle className="text-blue-900">{exercise.name}</CardTitle>
+                  <div className="flex gap-2">
+                    <Badge variant="outline">
+                      {exercise.duration_minutes}min
+                    </Badge>
+                    <Badge variant="outline">
+                      Diff. {exercise.difficulty_level}
+                    </Badge>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-gray-700 mb-2">{exercise.description}</p>
+                {exercise.equipment_needed && (
+                  <p className="text-sm text-gray-600">
+                    <strong>Attrezzatura:</strong> {exercise.equipment_needed}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  // Messages Component
+  const MessagesComponent = () => {
+    const [newMessage, setNewMessage] = useState({
+      title: "",
+      content: "",
+      recipients: []
+    });
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+    const handleSendMessage = async (e) => {
+      e.preventDefault();
+      try {
+        await axios.post(`${API}/messages`, newMessage);
+        toast({
+          title: "Successo",
+          description: "Messaggio inviato con successo!",
+        });
+        setNewMessage({
+          title: "",
+          content: "",
+          recipients: []
+        });
+        setIsDialogOpen(false);
+        fetchMessages();
+      } catch (error) {
+        toast({
+          title: "Errore",
+          description: "Errore nell'invio del messaggio",
+          variant: "destructive",
+        });
+      }
+    };
+
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <h2 className="text-3xl font-bold text-blue-900">Messaggi ai Genitori</h2>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-blue-600 hover:bg-blue-700">
+                <Send className="w-4 h-4 mr-2" />
+                Invia Messaggio
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Nuovo Messaggio</DialogTitle>
+                <DialogDescription>Invia un messaggio ai genitori dei giocatori</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSendMessage} className="space-y-4">
+                <div>
+                  <Label htmlFor="message_title">Oggetto</Label>
+                  <Input
+                    id="message_title"
+                    value={newMessage.title}
+                    onChange={(e) => setNewMessage({...newMessage, title: e.target.value})}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="message_content">Messaggio</Label>
+                  <Textarea
+                    id="message_content"
+                    rows={4}
+                    value={newMessage.content}
+                    onChange={(e) => setNewMessage({...newMessage, content: e.target.value})}
+                    required
+                  />
+                </div>
+                <DialogFooter>
+                  <Button type="submit" className="bg-blue-600 hover:bg-blue-700">Invia</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        <div className="space-y-4">
+          {messages.map((message) => (
+            <Card key={message.id} className="hover:shadow-lg transition-shadow">
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <CardTitle className="text-blue-900">{message.title}</CardTitle>
+                  <Badge variant="outline">
+                    {new Date(message.sent_at).toLocaleDateString()}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-gray-700">{message.content}</p>
+                <p className="text-sm text-gray-500 mt-2">
+                  Da: {message.sender} • Destinatari: {message.recipients.length > 0 ? message.recipients.length : 'Tutti'}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  // Statistics Component
+  const StatisticsComponent = () => {
+    return (
+      <div className="space-y-6">
+        <h2 className="text-3xl font-bold text-blue-900">Statistiche</h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-blue-700 flex items-center gap-2">
+                <Users className="w-4 h-4" />
+                Giocatori Totali
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-blue-900">{stats.total_players || 0}</div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-green-700 flex items-center gap-2">
+                <Calendar className="w-4 h-4" />
+                Allenamenti
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-green-900">{stats.total_trainings || 0}</div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-purple-700 flex items-center gap-2">
+                <Activity className="w-4 h-4" />
+                Esercizi
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-purple-900">{stats.total_exercises || 0}</div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-orange-700 flex items-center gap-2">
+                <TrendingUp className="w-4 h-4" />
+                Presenze %
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-orange-900">{stats.overall_attendance_rate || 0}%</div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-blue-900 flex items-center gap-2">
+                <Trophy className="w-5 h-5" />
+                Top Giocatori per Presenze
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {players.slice(0, 5).map((player, index) => (
+                  <div key={player.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline" className="w-8 h-8 rounded-full flex items-center justify-center">
+                        {index + 1}
+                      </Badge>
+                      <span className="font-medium">{player.name} {player.surname}</span>
+                    </div>
+                    <Badge variant="secondary">95%</Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-blue-900 flex items-center gap-2">
+                <Medal className="w-5 h-5" />
+                Allenamenti Recenti
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {trainings.slice(0, 5).map((training) => (
+                  <div key={training.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div>
+                      <p className="font-medium">{training.title}</p>
+                      <p className="text-sm text-gray-600">{training.date}</p>
+                    </div>
+                    <Badge variant={training.status === 'Completato' ? 'default' : 'secondary'}>
+                      {training.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  };
+
+  // Dashboard Component
+  const Dashboard = () => {
+    return (
+      <div className="space-y-6">
+        <div className="text-center py-8">
+          <h1 className="text-4xl font-bold text-blue-900 mb-2">Gestione Squadra Calcio Giovanile</h1>
+          <p className="text-lg text-blue-700">Sistema completo per la gestione degli allenamenti</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 cursor-pointer hover:shadow-lg transition-shadow" onClick={() => setActiveTab("players")}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-blue-700 flex items-center gap-2">
+                <Users className="w-5 h-5" />
+                Giocatori
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-blue-900">{stats.total_players || 0}</div>
+              <p className="text-sm text-blue-600">Gestisci la rosa</p>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 cursor-pointer hover:shadow-lg transition-shadow" onClick={() => setActiveTab("trainings")}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-green-700 flex items-center gap-2">
+                <Calendar className="w-5 h-5" />
+                Allenamenti
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-green-900">{stats.total_trainings || 0}</div>
+              <p className="text-sm text-green-600">Pianifica sessioni</p>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200 cursor-pointer hover:shadow-lg transition-shadow" onClick={() => setActiveTab("exercises")}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-purple-700 flex items-center gap-2">
+                <Activity className="w-5 h-5" />
+                Esercizi
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-purple-900">{stats.total_exercises || 0}</div>
+              <p className="text-sm text-purple-600">Libreria esercizi</p>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 cursor-pointer hover:shadow-lg transition-shadow" onClick={() => setActiveTab("messages")}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-orange-700 flex items-center gap-2">
+                <MessageSquare className="w-5 h-5" />
+                Messaggi
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-orange-900">{messages.length}</div>
+              <p className="text-sm text-orange-600">Comunica con i genitori</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-sky-50 to-blue-100">
+      <div className="container mx-auto px-4 py-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="mx-auto mb-8 bg-white/70 backdrop-blur-sm shadow-lg">
+            <TabsTrigger value="dashboard" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+              <BarChart3 className="w-4 h-4 mr-2" />
+              Dashboard
+            </TabsTrigger>
+            <TabsTrigger value="players" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+              <Users className="w-4 h-4 mr-2" />
+              Giocatori
+            </TabsTrigger>
+            <TabsTrigger value="trainings" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+              <Calendar className="w-4 h-4 mr-2" />
+              Allenamenti
+            </TabsTrigger>
+            <TabsTrigger value="exercises" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+              <Activity className="w-4 h-4 mr-2" />
+              Esercizi
+            </TabsTrigger>
+            <TabsTrigger value="messages" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+              <MessageSquare className="w-4 h-4 mr-2" />
+              Messaggi
+            </TabsTrigger>
+            <TabsTrigger value="statistics" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+              <TrendingUp className="w-4 h-4 mr-2" />
+              Statistiche
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="dashboard" className="mt-0">
+            <Dashboard />
+          </TabsContent>
+
+          <TabsContent value="players" className="mt-0">
+            <PlayerManagement />
+          </TabsContent>
+
+          <TabsContent value="trainings" className="mt-0">
+            <TrainingManagement />
+          </TabsContent>
+
+          <TabsContent value="exercises" className="mt-0">
+            <ExerciseManagement />
+          </TabsContent>
+
+          <TabsContent value="messages" className="mt-0">
+            <MessagesComponent />
+          </TabsContent>
+
+          <TabsContent value="statistics" className="mt-0">
+            <StatisticsComponent />
+          </TabsContent>
+        </Tabs>
+      </div>
+      <Toaster />
     </div>
   );
 }

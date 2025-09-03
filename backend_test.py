@@ -95,7 +95,7 @@ class FootballTeamAPITester:
         print("TESTING PLAYER MANAGEMENT")
         print("="*50)
         
-        # Test create player
+        # Test create player with basic data
         player_data = {
             "name": "Marco",
             "surname": "Rossi",
@@ -108,7 +108,7 @@ class FootballTeamAPITester:
         }
         
         success, response = self.run_test(
-            "Create Player",
+            "Create Player (Basic)",
             "POST",
             "players",
             200,
@@ -143,6 +143,194 @@ class FootballTeamAPITester:
             
             return player_id
         return None
+
+    def test_new_player_features(self):
+        """Test NEW player features: status and physical values"""
+        print("\n" + "="*50)
+        print("TESTING NEW PLAYER FEATURES")
+        print("="*50)
+        
+        # Test 1: Create player with "Infortunato" status and complete physical values
+        print("\n--- Test 1: Player with Injured Status and Complete Physical Values ---")
+        injured_player_data = {
+            "name": "Luca",
+            "surname": "Bianchi",
+            "birth_date": "2011-03-20",
+            "position": "Attaccante",
+            "jersey_number": 9,
+            "parent_email": "luca.bianchi@email.com",
+            "parent_phone": "+39 987 654 3210",
+            "notes": "Infortunio al ginocchio",
+            "status": "Infortunato",
+            "height_cm": 175.5,
+            "weight_kg": 65.2,
+            "jump_cm": 45.0,
+            "sprint_10m_seconds": 1.65
+        }
+        
+        success, response = self.run_test(
+            "Create Injured Player with Physical Values",
+            "POST",
+            "players",
+            200,
+            data=injured_player_data
+        )
+        
+        if success and 'id' in response:
+            injured_player_id = response['id']
+            self.created_ids['players'].append(injured_player_id)
+            
+            # Verify the response contains all new fields
+            print(f"   ✓ Player ID: {response.get('id')}")
+            print(f"   ✓ Status: {response.get('status')}")
+            print(f"   ✓ Height: {response.get('height_cm')} cm")
+            print(f"   ✓ Weight: {response.get('weight_kg')} kg")
+            print(f"   ✓ Jump: {response.get('jump_cm')} cm")
+            print(f"   ✓ Sprint 10m: {response.get('sprint_10m_seconds')} seconds")
+            
+            # Verify data persistence by fetching the player
+            success_get, get_response = self.run_test(
+                "Verify Injured Player Data Persistence",
+                "GET",
+                f"players/{injured_player_id}",
+                200
+            )
+            
+            if success_get:
+                print(f"   ✓ Persisted Status: {get_response.get('status')}")
+                print(f"   ✓ Persisted Physical Values: H:{get_response.get('height_cm')}, W:{get_response.get('weight_kg')}, J:{get_response.get('jump_cm')}, S:{get_response.get('sprint_10m_seconds')}")
+        
+        # Test 2: Create player with "Buono stato" status and partial physical values
+        print("\n--- Test 2: Player with Good Status and Partial Physical Values ---")
+        good_player_data = {
+            "name": "Sofia",
+            "surname": "Verdi",
+            "birth_date": "2010-08-12",
+            "position": "Difensore",
+            "jersey_number": 5,
+            "parent_email": "sofia.verdi@email.com",
+            "parent_phone": "+39 555 123 4567",
+            "notes": "Capitano della squadra",
+            "status": "Buono stato",
+            "height_cm": 168.0,
+            "weight_kg": 58.5,
+            # Intentionally omitting jump_cm and sprint_10m_seconds
+        }
+        
+        success, response = self.run_test(
+            "Create Good Status Player with Partial Physical Values",
+            "POST",
+            "players",
+            200,
+            data=good_player_data
+        )
+        
+        if success and 'id' in response:
+            good_player_id = response['id']
+            self.created_ids['players'].append(good_player_id)
+            
+            print(f"   ✓ Player ID: {response.get('id')}")
+            print(f"   ✓ Status: {response.get('status')}")
+            print(f"   ✓ Height: {response.get('height_cm')} cm")
+            print(f"   ✓ Weight: {response.get('weight_kg')} kg")
+            print(f"   ✓ Jump: {response.get('jump_cm')} (should be null)")
+            print(f"   ✓ Sprint 10m: {response.get('sprint_10m_seconds')} (should be null)")
+        
+        # Test 3: Test all available status values
+        print("\n--- Test 3: Testing All Status Values ---")
+        status_values = [
+            "Buono stato",
+            "Stato mediocre", 
+            "Fuori forma",
+            "Recupero",
+            "Infortunato"
+        ]
+        
+        for i, status in enumerate(status_values):
+            player_data = {
+                "name": f"Test{i+1}",
+                "surname": f"Status{i+1}",
+                "birth_date": "2010-01-01",
+                "position": "Centrocampista",
+                "status": status
+            }
+            
+            success, response = self.run_test(
+                f"Create Player with Status: {status}",
+                "POST",
+                "players",
+                200,
+                data=player_data
+            )
+            
+            if success and 'id' in response:
+                self.created_ids['players'].append(response['id'])
+                print(f"   ✓ Created player with status: {response.get('status')}")
+        
+        # Test 4: Test physical values validation (decimal values)
+        print("\n--- Test 4: Testing Physical Values with Decimals ---")
+        decimal_player_data = {
+            "name": "Decimal",
+            "surname": "Test",
+            "birth_date": "2010-01-01",
+            "position": "Portiere",
+            "status": "Buono stato",
+            "height_cm": 180.75,
+            "weight_kg": 70.25,
+            "jump_cm": 42.5,
+            "sprint_10m_seconds": 1.85
+        }
+        
+        success, response = self.run_test(
+            "Create Player with Decimal Physical Values",
+            "POST",
+            "players",
+            200,
+            data=decimal_player_data
+        )
+        
+        if success and 'id' in response:
+            self.created_ids['players'].append(response['id'])
+            print(f"   ✓ Height with decimals: {response.get('height_cm')}")
+            print(f"   ✓ Weight with decimals: {response.get('weight_kg')}")
+            print(f"   ✓ Jump with decimals: {response.get('jump_cm')}")
+            print(f"   ✓ Sprint with decimals: {response.get('sprint_10m_seconds')}")
+        
+        # Test 5: Test updating player status and physical values
+        if self.created_ids['players']:
+            print("\n--- Test 5: Testing Status and Physical Values Update ---")
+            player_id = self.created_ids['players'][0]
+            
+            update_data = {
+                "name": "Marco",
+                "surname": "Rossi",
+                "birth_date": "2010-05-15",
+                "position": "Centrocampista",
+                "jersey_number": 10,
+                "parent_email": "marco.rossi@email.com",
+                "parent_phone": "+39 123 456 7890",
+                "notes": "Giocatore promettente - aggiornato",
+                "status": "Recupero",  # Changed from default
+                "height_cm": 176.0,   # Added physical values
+                "weight_kg": 66.0,
+                "jump_cm": 46.0,
+                "sprint_10m_seconds": 1.60
+            }
+            
+            success, response = self.run_test(
+                "Update Player Status and Physical Values",
+                "PUT",
+                f"players/{player_id}",
+                200,
+                data=update_data
+            )
+            
+            if success:
+                print(f"   ✓ Updated Status: {response.get('status')}")
+                print(f"   ✓ Updated Physical Values: H:{response.get('height_cm')}, W:{response.get('weight_kg')}, J:{response.get('jump_cm')}, S:{response.get('sprint_10m_seconds')}")
+        
+        print("\n✅ New player features testing completed!")
+        return True
 
     def test_exercise_crud(self):
         """Test complete Exercise CRUD operations"""

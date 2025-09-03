@@ -59,6 +59,13 @@ class PlayerPosition(str, Enum):
     MIDFIELDER = "Centrocampista"
     FORWARD = "Attaccante"
 
+class PlayerStatus(str, Enum):
+    RECOVERY = "Recupero"
+    INJURED = "Infortunato"
+    GOOD_CONDITION = "Buono stato"
+    AVERAGE_CONDITION = "Stato mediocre"
+    OUT_OF_FORM = "Fuori forma"
+
 class TrainingStatus(str, Enum):
     SCHEDULED = "Programmato"
     COMPLETED = "Completato"

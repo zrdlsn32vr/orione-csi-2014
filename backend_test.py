@@ -728,6 +728,10 @@ class FootballTeamAPITester:
         try:
             # Test all CRUD operations
             self.test_player_crud()
+            
+            # Test NEW player features (status and physical values)
+            self.test_new_player_features()
+            
             self.test_exercise_crud()
             self.test_training_crud()
             self.test_message_crud()

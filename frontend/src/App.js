@@ -92,17 +92,28 @@ function App() {
       jersey_number: "",
       parent_email: "",
       parent_phone: "",
-      notes: ""
+      notes: "",
+      status: "Buono stato",
+      height_cm: "",
+      weight_kg: "",
+      jump_cm: "",
+      sprint_10m_seconds: ""
     });
     const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     const handleCreatePlayer = async (e) => {
       e.preventDefault();
       try {
-        await axios.post(`${API}/players`, {
+        const playerData = {
           ...newPlayer,
-          jersey_number: newPlayer.jersey_number ? parseInt(newPlayer.jersey_number) : null
-        });
+          jersey_number: newPlayer.jersey_number ? parseInt(newPlayer.jersey_number) : null,
+          height_cm: newPlayer.height_cm ? parseFloat(newPlayer.height_cm) : null,
+          weight_kg: newPlayer.weight_kg ? parseFloat(newPlayer.weight_kg) : null,
+          jump_cm: newPlayer.jump_cm ? parseFloat(newPlayer.jump_cm) : null,
+          sprint_10m_seconds: newPlayer.sprint_10m_seconds ? parseFloat(newPlayer.sprint_10m_seconds) : null
+        };
+        
+        await axios.post(`${API}/players`, playerData);
         toast({
           title: "Successo",
           description: "Giocatore aggiunto con successo!",
@@ -115,7 +126,12 @@ function App() {
           jersey_number: "",
           parent_email: "",
           parent_phone: "",
-          notes: ""
+          notes: "",
+          status: "Buono stato",
+          height_cm: "",
+          weight_kg: "",
+          jump_cm: "",
+          sprint_10m_seconds: ""
         });
         setIsDialogOpen(false);
         fetchPlayers();
@@ -145,6 +161,40 @@ function App() {
       }
     };
 
+    const getStatusIcon = (status) => {
+      switch (status) {
+        case "Buono stato":
+          return <CheckCircle className="w-4 h-4 text-green-600" />;
+        case "Infortunato":
+          return <AlertCircle className="w-4 h-4 text-red-600" />;
+        case "Recupero":
+          return <Timer className="w-4 h-4 text-yellow-600" />;
+        case "Stato mediocre":
+          return <AlertCircle className="w-4 h-4 text-orange-600" />;
+        case "Fuori forma":
+          return <AlertCircle className="w-4 h-4 text-red-500" />;
+        default:
+          return <CheckCircle className="w-4 h-4 text-gray-500" />;
+      }
+    };
+
+    const getStatusColor = (status) => {
+      switch (status) {
+        case "Buono stato":
+          return "bg-green-100 text-green-800 border-green-200";
+        case "Infortunato":
+          return "bg-red-100 text-red-800 border-red-200";
+        case "Recupero":
+          return "bg-yellow-100 text-yellow-800 border-yellow-200";
+        case "Stato mediocre":
+          return "bg-orange-100 text-orange-800 border-orange-200";
+        case "Fuori forma":
+          return "bg-red-50 text-red-700 border-red-200";
+        default:
+          return "bg-gray-100 text-gray-800 border-gray-200";
+      }
+    };
+
     return (
       <div className="space-y-6">
         <div className="flex justify-between items-center">
@@ -156,94 +206,190 @@ function App() {
                 Aggiungi Giocatore
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-lg">
+            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Nuovo Giocatore</DialogTitle>
                 <DialogDescription>Inserisci i dati del nuovo giocatore</DialogDescription>
               </DialogHeader>
-              <form onSubmit={handleCreatePlayer} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="name">Nome</Label>
-                    <Input
-                      id="name"
-                      value={newPlayer.name}
-                      onChange={(e) => setNewPlayer({...newPlayer, name: e.target.value})}
-                      required
+              <form onSubmit={handleCreatePlayer} className="space-y-6">
+                {/* Dati Personali */}
+                <div className="border rounded-lg p-4 bg-blue-50">
+                  <h3 className="font-semibold text-blue-900 mb-4">Dati Personali</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="name">Nome</Label>
+                      <Input
+                        id="name"
+                        value={newPlayer.name}
+                        onChange={(e) => setNewPlayer({...newPlayer, name: e.target.value})}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="surname">Cognome</Label>
+                      <Input
+                        id="surname"
+                        value={newPlayer.surname}
+                        onChange={(e) => setNewPlayer({...newPlayer, surname: e.target.value})}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 mt-4">
+                    <div>
+                      <Label htmlFor="birth_date">Data di nascita</Label>
+                      <Input
+                        id="birth_date"
+                        type="date"
+                        value={newPlayer.birth_date}
+                        onChange={(e) => setNewPlayer({...newPlayer, birth_date: e.target.value})}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="jersey_number">Numero Maglia</Label>
+                      <Input
+                        id="jersey_number"
+                        type="number"
+                        value={newPlayer.jersey_number}
+                        onChange={(e) => setNewPlayer({...newPlayer, jersey_number: e.target.value})}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Ruolo e Stato */}
+                <div className="border rounded-lg p-4 bg-green-50">
+                  <h3 className="font-semibold text-green-900 mb-4">Ruolo e Stato</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="position">Ruolo</Label>
+                      <Select onValueChange={(value) => setNewPlayer({...newPlayer, position: value})}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Seleziona ruolo" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Portiere">Portiere</SelectItem>
+                          <SelectItem value="Difensore">Difensore</SelectItem>
+                          <SelectItem value="Centrocampista">Centrocampista</SelectItem>
+                          <SelectItem value="Attaccante">Attaccante</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="status">Stato Fisico</Label>
+                      <Select onValueChange={(value) => setNewPlayer({...newPlayer, status: value})} defaultValue="Buono stato">
+                        <SelectTrigger>
+                          <SelectValue placeholder="Seleziona stato" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Buono stato">Buono stato</SelectItem>
+                          <SelectItem value="Stato mediocre">Stato mediocre</SelectItem>
+                          <SelectItem value="Fuori forma">Fuori forma</SelectItem>
+                          <SelectItem value="Recupero">Recupero</SelectItem>
+                          <SelectItem value="Infortunato">Infortunato</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Valori Fisici */}
+                <div className="border rounded-lg p-4 bg-purple-50">
+                  <h3 className="font-semibold text-purple-900 mb-4 flex items-center gap-2">
+                    <Zap className="w-5 h-5" />
+                    Valori Fisici
+                  </h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="height_cm" className="flex items-center gap-2">
+                        <Ruler className="w-4 h-4" />
+                        Altezza (cm)
+                      </Label>
+                      <Input
+                        id="height_cm"
+                        type="number"
+                        step="0.1"
+                        placeholder="es. 175.5"
+                        value={newPlayer.height_cm}
+                        onChange={(e) => setNewPlayer({...newPlayer, height_cm: e.target.value})}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="weight_kg" className="flex items-center gap-2">
+                        <Weight className="w-4 h-4" />
+                        Peso (kg)
+                      </Label>
+                      <Input
+                        id="weight_kg"
+                        type="number"
+                        step="0.1"
+                        placeholder="es. 65.5"
+                        value={newPlayer.weight_kg}
+                        onChange={(e) => setNewPlayer({...newPlayer, weight_kg: e.target.value})}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 mt-4">
+                    <div>
+                      <Label htmlFor="jump_cm">Salto (cm)</Label>
+                      <Input
+                        id="jump_cm"
+                        type="number"
+                        step="0.1"
+                        placeholder="es. 45.0"
+                        value={newPlayer.jump_cm}
+                        onChange={(e) => setNewPlayer({...newPlayer, jump_cm: e.target.value})}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="sprint_10m_seconds">Tempo 10m (sec)</Label>
+                      <Input
+                        id="sprint_10m_seconds"
+                        type="number"
+                        step="0.01"
+                        placeholder="es. 1.65"
+                        value={newPlayer.sprint_10m_seconds}
+                        onChange={(e) => setNewPlayer({...newPlayer, sprint_10m_seconds: e.target.value})}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Contatti */}
+                <div className="border rounded-lg p-4 bg-orange-50">
+                  <h3 className="font-semibold text-orange-900 mb-4">Contatti Genitore</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="parent_email">Email Genitore</Label>
+                      <Input
+                        id="parent_email"
+                        type="email"
+                        value={newPlayer.parent_email}
+                        onChange={(e) => setNewPlayer({...newPlayer, parent_email: e.target.value})}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="parent_phone">Telefono Genitore</Label>
+                      <Input
+                        id="parent_phone"
+                        value={newPlayer.parent_phone}
+                        onChange={(e) => setNewPlayer({...newPlayer, parent_phone: e.target.value})}
+                      />
+                    </div>
+                  </div>
+                  <div className="mt-4">
+                    <Label htmlFor="notes">Note</Label>
+                    <Textarea
+                      id="notes"
+                      value={newPlayer.notes}
+                      onChange={(e) => setNewPlayer({...newPlayer, notes: e.target.value})}
                     />
                   </div>
-                  <div>
-                    <Label htmlFor="surname">Cognome</Label>
-                    <Input
-                      id="surname"
-                      value={newPlayer.surname}
-                      onChange={(e) => setNewPlayer({...newPlayer, surname: e.target.value})}
-                      required
-                    />
-                  </div>
                 </div>
-                <div>
-                  <Label htmlFor="birth_date">Data di nascita</Label>
-                  <Input
-                    id="birth_date"
-                    type="date"
-                    value={newPlayer.birth_date}
-                    onChange={(e) => setNewPlayer({...newPlayer, birth_date: e.target.value})}
-                    required
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="position">Ruolo</Label>
-                    <Select onValueChange={(value) => setNewPlayer({...newPlayer, position: value})}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Seleziona ruolo" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Portiere">Portiere</SelectItem>
-                        <SelectItem value="Difensore">Difensore</SelectItem>
-                        <SelectItem value="Centrocampista">Centrocampista</SelectItem>
-                        <SelectItem value="Attaccante">Attaccante</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="jersey_number">Numero Maglia</Label>
-                    <Input
-                      id="jersey_number"
-                      type="number"
-                      value={newPlayer.jersey_number}
-                      onChange={(e) => setNewPlayer({...newPlayer, jersey_number: e.target.value})}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <Label htmlFor="parent_email">Email Genitore</Label>
-                  <Input
-                    id="parent_email"
-                    type="email"
-                    value={newPlayer.parent_email}
-                    onChange={(e) => setNewPlayer({...newPlayer, parent_email: e.target.value})}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="parent_phone">Telefono Genitore</Label>
-                  <Input
-                    id="parent_phone"
-                    value={newPlayer.parent_phone}
-                    onChange={(e) => setNewPlayer({...newPlayer, parent_phone: e.target.value})}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="notes">Note</Label>
-                  <Textarea
-                    id="notes"
-                    value={newPlayer.notes}
-                    onChange={(e) => setNewPlayer({...newPlayer, notes: e.target.value})}
-                  />
-                </div>
+
                 <DialogFooter>
-                  <Button type="submit" className="bg-blue-600 hover:bg-blue-700">Aggiungi</Button>
+                  <Button type="submit" className="bg-blue-600 hover:bg-blue-700">Aggiungi Giocatore</Button>
                 </DialogFooter>
               </form>
             </DialogContent>
@@ -255,13 +401,17 @@ function App() {
             <Card key={player.id} className="hover:shadow-lg transition-shadow">
               <CardHeader>
                 <div className="flex justify-between items-start">
-                  <div>
+                  <div className="flex-1">
                     <CardTitle className="text-lg text-blue-900">
                       {player.name} {player.surname}
                     </CardTitle>
-                    <CardDescription>
+                    <CardDescription className="flex items-center gap-2 mt-1">
                       {player.position} {player.jersey_number && `#${player.jersey_number}`}
                     </CardDescription>
+                    <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium mt-2 ${getStatusColor(player.status)}`}>
+                      {getStatusIcon(player.status)}
+                      {player.status}
+                    </div>
                   </div>
                   <Button
                     variant="ghost"
@@ -274,10 +424,48 @@ function App() {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="space-y-2 text-sm">
-                  <p><strong>Nato:</strong> {player.birth_date}</p>
-                  {player.parent_email && <p><strong>Email:</strong> {player.parent_email}</p>}
-                  {player.parent_phone && <p><strong>Tel:</strong> {player.parent_phone}</p>}
+                <div className="space-y-3">
+                  <div className="text-sm">
+                    <p><strong>Nato:</strong> {player.birth_date}</p>
+                    {player.parent_email && <p><strong>Email:</strong> {player.parent_email}</p>}
+                    {player.parent_phone && <p><strong>Tel:</strong> {player.parent_phone}</p>}
+                  </div>
+                  
+                  {/* Physical Stats */}
+                  {(player.height_cm || player.weight_kg || player.jump_cm || player.sprint_10m_seconds) && (
+                    <div className="border-t pt-3">
+                      <h4 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-1">
+                        <Zap className="w-4 h-4" />
+                        Valori Fisici
+                      </h4>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        {player.height_cm && (
+                          <div className="flex items-center gap-1">
+                            <Ruler className="w-3 h-3 text-gray-500" />
+                            <span>{player.height_cm} cm</span>
+                          </div>
+                        )}
+                        {player.weight_kg && (
+                          <div className="flex items-center gap-1">
+                            <Weight className="w-3 h-3 text-gray-500" />
+                            <span>{player.weight_kg} kg</span>
+                          </div>
+                        )}
+                        {player.jump_cm && (
+                          <div className="flex items-center gap-1">
+                            <span className="text-gray-500">↗</span>
+                            <span>{player.jump_cm} cm</span>
+                          </div>
+                        )}
+                        {player.sprint_10m_seconds && (
+                          <div className="flex items-center gap-1">
+                            <Timer className="w-3 h-3 text-gray-500" />
+                            <span>{player.sprint_10m_seconds}s</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

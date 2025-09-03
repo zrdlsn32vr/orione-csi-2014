@@ -88,6 +88,12 @@ class Player(BaseModel):
     parent_email: Optional[str] = None
     parent_phone: Optional[str] = None
     notes: Optional[str] = None
+    # New status and physical fields
+    status: PlayerStatus = PlayerStatus.GOOD_CONDITION
+    height_cm: Optional[float] = None
+    weight_kg: Optional[float] = None
+    jump_cm: Optional[float] = None
+    sprint_10m_seconds: Optional[float] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class PlayerCreate(BaseModel):
@@ -99,6 +105,11 @@ class PlayerCreate(BaseModel):
     parent_email: Optional[str] = None
     parent_phone: Optional[str] = None
     notes: Optional[str] = None
+    status: PlayerStatus = PlayerStatus.GOOD_CONDITION
+    height_cm: Optional[float] = None
+    weight_kg: Optional[float] = None
+    jump_cm: Optional[float] = None
+    sprint_10m_seconds: Optional[float] = None
 
 class Exercise(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
